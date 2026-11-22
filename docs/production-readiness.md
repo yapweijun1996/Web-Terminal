@@ -27,7 +27,7 @@ Running four code-generation workers in parallel on the build machine, while unr
 | 6 | Quality | CI runs workspace tests and the UI build on every push | WT-017 | Open |
 | 7 | Quality | Automated browser end-to-end test including a slow or buffering proxy for the event stream | WT-018 | Open |
 | 8 | Quality | Baseline failing test files triaged on the Linux host | WT-019 | Open |
-| 9 | UX | Terminal panel: slim collapsed rail, usable open width, Wider toggle | WT-020 | Open |
+| 9 | UX | Terminal panel: slim collapsed rail, usable open width, Wider toggle | WT-020 | In progress (implemented, not browser-measured) |
 | 10 | Operations | Scripted release build, switch, verify and rollback; backup of config, history and unit files | WT-021 | Open |
 | 11 | UX | Accessibility and cross-browser checks (headless engines) and owner device checks | WT-022 | Open |
 | 12 | MCP | Claude `kb-mcp` OAuth on the host (owner action); `gcloud` privilege note | WT-023 | Blocked (owner) |

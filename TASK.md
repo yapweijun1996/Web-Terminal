@@ -226,10 +226,11 @@ Scope decided by the owner on 2026-11-22: single-owner use behind Cloudflare Acc
 
 ### WT-020: Terminal panel layout
 
-- **Status:** Open
+- **Status:** In progress (implemented 2026-11-22; browser measurement and deployment pending)
 - **Scope:** Slim 44px collapsed rail, open width clamp(360px, 40vw, 720px), Wider toggle, iframe kept mounted, choice remembered.
 - **Acceptance:** Measured column widths in a real browser, no horizontal scroll from 360px to 1920px, mobile drawer unchanged.
 - **Evidence (2026-11-22):** At 1024px width the collapsed pane measured 122px and the open pane 256px.
+- **Implementation (2026-11-22):** Committed on branch `codex/production-hardening-20261122`: 44px rail, open width `clamp(360px, 40vw, 720px)`, Wider toggle `clamp(480px, 65vw, 1100px)`, remembered choice. The UI test files pass (57 tests) and the build succeeds; widths, overflow and focus have not yet been measured in a browser and the build is not deployed.
 
 ### WT-021: Scripted release and backup
 
