@@ -5,6 +5,7 @@ import { composerBlockedReason } from './state/composer.js';
 import { formatHistoryEntry, newestResumableEntry, startWithResumeFallback } from './state/history.js';
 import { readModelChoices, resolveModelChoice, sessionNeedsNewChoice, writeModelChoices } from './state/options.js';
 import { conversationReducer, emptyConversation, hasRunningTurn } from './state/reducer.js';
+import { readTerminalPreference, resolveTerminalOpen, toggleTerminalWide, writeTerminalPreference } from './state/terminal.js';
 import { agents, mockReply, projects as mockProjects, recentSessions, sampleEvents, sampleSession } from './data/mock.js';
 import { ChatStream, Composer, Welcome } from './components/chat.jsx';
 import { Sidebar, WorkspaceSelect } from './components/navigation.jsx';
@@ -41,7 +42,10 @@ export function App() {
   const [conversations, setConversations] = useState(() => new Map());
   const [showWelcome, setShowWelcome] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [terminalOpen, setTerminalOpen] = useState(() => !window.matchMedia(mobileQuery).matches);
+  const [mobile, setMobile] = useState(() => window.matchMedia(mobileQuery).matches);
+  const [mobileTerminalOpen, setMobileTerminalOpen] = useState(false);
+  const [terminalPreference, setTerminalPreference] = useState(() => readTerminalPreference());
+  const [readyTerminalSessionId, setReadyTerminalSessionId] = useState(null);
   const [streamStatuses, setStreamStatuses] = useState(() => new Map());
   const [stalledStreams, setStalledStreams] = useState(() => new Set());
   const [loadError, setLoadError] = useState(null);
@@ -61,6 +65,8 @@ export function App() {
 
   const mock = mode === 'mock';
   const sessionId = session?.id ?? null;
+  const hasLiveTerminal = mode === 'live' && sessionId !== null && readyTerminalSessionId === sessionId;
+  const terminalOpen = mobile ? mobileTerminalOpen : resolveTerminalOpen(terminalPreference, hasLiveTerminal);
   const endedSessionId = session?.endedId;
   const conversation = conversations.get(sessionId ?? endedSessionId) ?? emptyConversation;
   const running = Boolean(sessionId) && hasRunningTurn(conversation, mock ? sampleEvents[0].turnId : undefined);
@@ -250,7 +256,8 @@ export function App() {
     const media = window.matchMedia(mobileQuery);
     const onChange = (event) => {
       setSidebarOpen(false);
-      setTerminalOpen(!event.matches);
+      setMobile(event.matches);
+      setMobileTerminalOpen(false);
     };
     media.addEventListener('change', onChange);
     return () => media.removeEventListener('change', onChange);
@@ -480,12 +487,21 @@ export function App() {
     });
   }
 
+  function updateTerminalPreference(preference) {
+    setTerminalPreference(preference);
+    writeTerminalPreference(preference);
+  }
+
   function toggleTerminal() {
-    setTerminalOpen((open) => !open);
+    if (mobile) {
+      setMobileTerminalOpen((open) => !open);
+      return;
+    }
+    updateTerminalPreference({ ...terminalPreference, open: !terminalOpen });
   }
 
   return (
-    <div class={terminalOpen ? 'workspace terminal-open' : 'workspace'}>
+    <div class={`workspace${terminalOpen ? ' terminal-open' : ''}${terminalPreference.wide ? ' terminal-wide' : ''}`}>
       {sidebarOpen && <div class="sidebar-overlay" aria-hidden="true" onClick={closeSidebar} />}
       <Sidebar projects={projects} projectId={projectId} sessionId={sessionId} sessions={sessions} open={sidebarOpen} mock={mock}
         disabled={disabled} closeButtonRef={sidebarClose} onClose={closeSidebar}
@@ -549,7 +565,9 @@ export function App() {
             modelPicker={modelPicker} selectorsDisabled={disabled} />
         </div>
       </main>
-      <Terminal open={terminalOpen} onToggle={toggleTerminal} mock={mock}
+      <Terminal open={terminalOpen} onToggle={toggleTerminal} mock={mock} wide={terminalPreference.wide}
+        onToggleWide={() => updateTerminalPreference(toggleTerminalWide(terminalPreference))}
+        onReadySession={setReadyTerminalSessionId}
         session={mode === 'live' && sessionId ? session : null} client={api} />
     </div>
   );

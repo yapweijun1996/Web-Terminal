@@ -1,9 +1,56 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isTerminalId, terminalReducer } from '../src/state/terminal.js';
+import {
+  isTerminalId, readTerminalPreference, resolveTerminalOpen, terminalReducer, toggleTerminalWide, writeTerminalPreference,
+} from '../src/state/terminal.js';
 
 const idle = { status: 'idle' };
 const validId = 'web-012345abcdef';
+
+test('terminal preferences round-trip explicit open and wide choices', () => {
+  const values = new Map();
+  const storage = () => ({
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+  });
+
+  assert.deepEqual(readTerminalPreference(storage), { open: null, wide: false });
+  writeTerminalPreference({ open: false, wide: true }, storage);
+  assert.deepEqual([...values.values()].map(JSON.parse), [{ open: false, wide: true }]);
+  assert.deepEqual(readTerminalPreference(storage), { open: false, wide: true });
+  writeTerminalPreference({ open: true, wide: false }, storage);
+  assert.deepEqual(readTerminalPreference(storage), { open: true, wide: false });
+});
+
+test('terminal preferences tolerate invalid data and unavailable storage', () => {
+  const read = (value) => readTerminalPreference(() => ({ getItem: () => value }));
+  assert.deepEqual(read('invalid json'), { open: null, wide: false });
+  assert.deepEqual(read('{"open":"false","wide":true}'), { open: null, wide: true });
+  assert.deepEqual(read('{"open":false,"wide":1}'), { open: false, wide: false });
+
+  const blockedStorage = () => { throw new Error('Storage is blocked'); };
+  assert.deepEqual(readTerminalPreference(blockedStorage), { open: null, wide: false });
+  assert.doesNotThrow(() => writeTerminalPreference({ open: true, wide: true }, blockedStorage));
+  assert.doesNotThrow(() => writeTerminalPreference({ open: true, wide: true }, () => ({
+    setItem() { throw new Error('Storage is full'); },
+  })));
+});
+
+test('an explicit choice takes precedence over the live terminal default', () => {
+  const preference = readTerminalPreference(() => ({ getItem: () => null }));
+  assert.equal(resolveTerminalOpen(preference, false), false);
+  assert.equal(resolveTerminalOpen(preference, true), true);
+  assert.equal(resolveTerminalOpen({ ...preference, open: false }, true), false);
+  assert.equal(resolveTerminalOpen({ ...preference, open: true }, false), true);
+});
+
+test('toggling width preserves the open choice and can restore the normal width', () => {
+  const preference = { open: true, wide: false };
+  const wide = toggleTerminalWide(preference);
+  assert.deepEqual(wide, { open: true, wide: true });
+  assert.deepEqual(toggleTerminalWide(wide), preference);
+  assert.equal(preference.wide, false);
+});
 
 test('terminal IDs require the exact lowercase web session format', () => {
   assert.equal(isTerminalId(validId), true);

@@ -3,7 +3,7 @@ import { terminalReducer } from '../state/terminal.js';
 import { terminalText } from '../data/mock.js';
 import { Icon } from './icon.jsx';
 
-function SessionTerminal({ open, session, client }) {
+function SessionTerminal({ open, session, client, onReadySession }) {
   const [state, dispatch] = useReducer(terminalReducer, { status: 'idle' });
   const { status } = state;
 
@@ -22,6 +22,12 @@ function SessionTerminal({ open, session, client }) {
     return () => { active = false; };
   }, [status, session, client]);
 
+  useLayoutEffect(() => {
+    if (status !== 'ready') return;
+    onReadySession(session.id);
+    return () => onReadySession((id) => id === session.id ? null : id);
+  }, [status, session.id, onReadySession]);
+
   if (status === 'ready') {
     return <iframe class="terminal-frame" src={state.url} title="Coding session terminal"
       sandbox="allow-scripts allow-same-origin" />;
@@ -38,17 +44,24 @@ function SessionTerminal({ open, session, client }) {
   return <p class="terminal-caption" role="status">Opening terminal…</p>;
 }
 
-export function Terminal({ open, onToggle, mock, session, client }) {
+export function Terminal({ open, onToggle, wide, onToggleWide, mock, session, client, onReadySession }) {
+  const toggleLabel = open ? 'Close terminal' : 'Open terminal';
   return (
     <aside class={open ? 'terminal is-open' : 'terminal'} aria-label="Terminal pane">
-      <button class="terminal-toggle" type="button" aria-controls="terminal-output" aria-expanded={open} onClick={onToggle}>
-        <Icon name="terminal" size={18} /><span>Terminal</span><Icon name="chevron" size={15} />
-      </button>
+      <div class="terminal-header">
+        <button class="terminal-toggle" type="button" aria-label={toggleLabel} title={toggleLabel}
+          aria-controls="terminal-output" aria-expanded={open} onClick={onToggle}>
+          <Icon name="terminal" size={18} /><span>Terminal</span><Icon name="chevron" size={15} />
+        </button>
+        <button class="secondary terminal-wider" type="button" hidden={!open} aria-label="Wider terminal"
+          aria-pressed={wide} onClick={onToggleWide}>Wider</button>
+      </div>
       <div class="terminal-output" id="terminal-output" hidden={!open}>
         {mock ? <>
           <div class="terminal-caption">Sample output</div>
           <pre tabIndex={0} aria-label="Terminal output">{terminalText}</pre>
-        </> : session ? <SessionTerminal key={session.id} open={open} session={session} client={client} />
+        </> : session ? <SessionTerminal key={session.id} open={open} session={session} client={client}
+          onReadySession={onReadySession} />
           : <p class="terminal-caption">Start a coding session to open the terminal.</p>}
       </div>
     </aside>
