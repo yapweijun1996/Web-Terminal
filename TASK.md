@@ -53,7 +53,7 @@ false and missing values displayed enabled, disabled and Not reported.
 
 **Native Windows preparation (2026-11-06):** The owner selected native PowerShell for a new Windows-hosted terminal. The isolated `windows/` adapter uses ConPTY, per-shell worker processes, headless screen restoration and origin-side Access JWT validation. Native HTTP/WS integration verified shell creation, resize, reconnect with the same PowerShell PID, work continuing while disconnected, retained unsubmitted input, explicit shell termination and preservation of another shell. Both native test groups passed; dependency audit and JS/PowerShell syntax checks passed. The broader legacy/UI run returned 26 passed, 12 failed and 3 skipped on Windows, including unavailable Unix prerequisites and missing client TypeScript dependencies; it is not a passing full-suite result. Public DNS, Access application/policy, dedicated tunnel and startup task remain pending: existing certificate management requests for DNS and Access organization returned 403, while Chrome/Computer Use hosts were unavailable. No public terminal was exposed. See [Windows preparation and limits](windows/README.md).
 
-Last reviewed: 2026-11-04. This file is the authoritative project backlog. Status and evidence are scoped to the implementation and environment stated. The repository includes a Linux source snapshot and a reconstructed Mac development candidate; neither is automatically deployed to the separately maintained live systems. See [architecture](docs/architecture.md), [Linux evidence](docs/linux-implementation.md), and [Mac evidence](docs/source-inventory.md) for boundaries and [operations](docs/operations.md) for session-preservation requirements.
+Last reviewed: 2026-11-22. This file is the authoritative project backlog. Status and evidence are scoped to the implementation and environment stated. The repository includes a Linux source snapshot and a reconstructed Mac development candidate; neither is automatically deployed to the separately maintained live systems. See [architecture](docs/architecture.md), [Linux evidence](docs/linux-implementation.md), and [Mac evidence](docs/source-inventory.md) for boundaries and [operations](docs/operations.md) for session-preservation requirements.
 
 **Mac deployment (2026-11-04):** The reviewed client and runtime were installed after owner authorization. A local HTTP check matched the built page, the local upload capture control returned its expected empty target, and all four workspace pane processes recorded before the final terminal restart remained present. An existing signed-in browser profile reached the upload route with its expected GET rejection. Direct automated public requests received Cloudflare HTTP 403 with error 1010; this does not establish an Access identity decision. Full authenticated terminal, WebSocket, upload, mobile-device, and original Codex-pane acceptance were not tested. Linux was not deployed. Old browser pages should be refreshed to load the new client, then the active window checked before typing.
 
@@ -177,6 +177,89 @@ Status values: **Open** = not completed; **In progress** = actively being worked
 - **Acceptance:** Record versions and relevant compatibility differences; test route protection and reconnect in isolation and prepare a verified rollback before any authorized live upgrade.
 - **Evidence (2026-11-04):** See the [dependency assessment](docs/dependency-assessment.md) for Cloudflare's security recommendation, dated vendor sources, offline ingress comparisons, and an isolated Node LTS build and test. Access enforcement and reconnect with the candidate connector and a verified rollback remain untested; no live upgrade has been made.
 - **Preparation:** The [isolated test plan](docs/isolated-access-validation.md) describes a disposable connector and patched rollback comparison. Neither has yet been validated against an authenticated tunnel.
+
+## P1 — AI Coding Workspace production readiness
+
+Scope decided by the owner on 2026-11-22: single-owner use behind Cloudflare Access, no cost caps (accepted risk), Codex with full access (accepted risk), monitoring limited to logs and a health page. The [checklist](docs/production-readiness.md) lists every item. The workspace is deployed on the Linux host from `main`; these tasks harden it and do not change its behaviour unless stated. Work proceeds one task at a time, each committed before the next starts.
+
+### WT-013: Verify owner authority on every workspace route
+
+- **Status:** Open
+- **Scope:** Apply the existing owner verifier (used by the Terminal panel) to the workspace chat, session, history, options and event-stream routes, behind a flag, failing closed when verification is unavailable.
+- **Acceptance:** Requests without verified owner proof get 401 on every mutating and reading workspace route except health; the flag-off behaviour is unchanged; tests use a fixture verifier; the verifier works through the real Access ingress before the flag is enabled on the host.
+
+### WT-014: Codex access modes
+
+- **Status:** Open
+- **Scope:** Replace the fixed read-only sandbox with an Access selector (read-only, workspace write, full access) limited by a server allowlist; full access only when the config allows it. Record that `codex exec` provides no approval events.
+- **Acceptance:** Invalid modes return 400; the mode is passed to `exec` and `exec resume` (resume uses `-c sandbox_mode=...` because it rejects `-s`); live tests prove a write is blocked in read-only and succeeds in workspace write; full access is exercised in an isolated project only.
+
+### WT-015: Health endpoint
+
+- **Status:** Open
+- **Scope:** Add a health route returning release identity, uptime, session and terminal counts, history size and recent error counters without paths, prompts or secrets.
+- **Acceptance:** Returns 200 with the documented fields; contains no secrets (tested); usable from the host for checks.
+
+### WT-016: Graceful shutdown
+
+- **Status:** Open
+- **Scope:** On SIGTERM stop agent processes with a bounded grace period, flush history, and document the effect on workspace terminals.
+- **Acceptance:** A test shows children are stopped and the history file stays valid; the host restart procedure is updated.
+
+### WT-017: Continuous integration
+
+- **Status:** Open
+- **Scope:** A workflow that runs the workspace test files and the UI build on push and pull request.
+- **Acceptance:** The workflow file exists; the same commands pass locally; known-bad baseline files are excluded explicitly and listed.
+
+### WT-018: Browser end-to-end test
+
+- **Status:** Open
+- **Scope:** A scripted Chromium test of start, send, approve, resume, model and effort selection, and the terminal panel layout, including a proxy that delays or buffers the event stream.
+- **Acceptance:** The script runs against a disposable server with a fake CLI and passes; results and limits are recorded.
+
+### WT-019: Baseline test triage on Linux
+
+- **Status:** Open
+- **Scope:** Run the five known-bad test files on the Linux host in an isolated copy to separate environment failures from real defects.
+- **Acceptance:** Each file is classified with evidence; real defects get tasks; environment-only failures are documented.
+
+### WT-020: Terminal panel layout
+
+- **Status:** Open
+- **Scope:** Slim 44px collapsed rail, open width clamp(360px, 40vw, 720px), Wider toggle, iframe kept mounted, choice remembered.
+- **Acceptance:** Measured column widths in a real browser, no horizontal scroll from 360px to 1920px, mobile drawer unchanged.
+- **Evidence (2026-11-22):** At 1024px width the collapsed pane measured 122px and the open pane 256px.
+
+### WT-021: Scripted release and backup
+
+- **Status:** Open
+- **Scope:** Host-side scripts to build a release directory from the live one plus the workspace files, switch the drop-in, verify and roll back; a backup script for config, history, MCP files and unit drop-ins.
+- **Acceptance:** Dry-run output reviewed; a rehearsal on an isolated runtime passes; rollback restores the previous release.
+
+### WT-022: Accessibility and cross-browser checks
+
+- **Status:** Open
+- **Scope:** Automated accessibility checks and Chromium plus other available engines; list owner device checks separately.
+- **Acceptance:** Findings recorded and fixed or accepted; untested devices stay explicitly unknown.
+
+### WT-023: MCP access
+
+- **Status:** Blocked (owner action)
+- **Scope:** Codex reaches `kb-mcp` through the dedicated `CODEX_HOME` (verified 2026-11-21). Claude `kb-mcp` needs an OAuth login on the host; `gcloud` runs with the host's cloud privileges.
+- **Acceptance:** Claude lists `kb-mcp` as connected after the owner logs in; the `gcloud` privilege is documented.
+
+### WT-024: Secrets, dependencies and documentation
+
+- **Status:** Open
+- **Scope:** Check log call sites, environment sanitisation and file modes; run a dependency audit; keep the runbook, usage guide and spec consistent.
+- **Acceptance:** Findings and fixes recorded; no secrets in logs, config examples or fixtures.
+
+### WT-025: Cost caps declined
+
+- **Status:** Accepted risk (owner decision 2026-11-22)
+- **Scope:** No per-session or daily budget. The session-count limit, idle reaping and the per-turn cost display remain.
+- **Acceptance:** The decision and its consequence are recorded in the checklist.
 
 ## Working order
 
